@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>German Verb Explorer</title>
+<style>
+  :root {
+    --black: #1a1a1a;
+    --red: #cc0000;
+    --gold: #ffcc00;
+    --bg: #f8f6f0;
+    --card-bg: #ffffff;
+    --text: #222;
+    --muted: #666;
+    --border: #e0ddd5;
+    --prefix-bg: #fff8e1;
+    --prefix-border: #ffe082;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: var(--black);
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  }
+  .header-stripe { display: flex; height: 6px; }
+  .stripe-black { flex: 1; background: #1a1a1a; }
+  .stripe-red   { flex: 1; background: #cc0000; }
+  .stripe-gold  { flex: 1; background: #ffcc00; }
+  .header-inner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 24px;
+    flex-wrap: wrap;
+  }
+  .logo { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--gold); }
+  .subtitle { color: #aaa; font-size: 0.85rem; flex: 1; }
+  #search {
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: none;
+    font-size: 0.95rem;
+    width: 220px;
+    outline: none;
+    background: #2e2e2e;
+    color: white;
+  }
+  #search::placeholder { color: #888; }
+  #search:focus { background: #3a3a3a; box-shadow: 0 0 0 2px var(--gold); }
+
+  .layout { display: flex; min-height: calc(100vh - 68px); }
+
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--black);
+    overflow-y: auto;
+    max-height: calc(100vh - 68px);
+    position: sticky;
+    top: 68px;
+  }
+  .sidebar-label {
+    color: var(--gold);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 16px 16px 8px;
+  }
+  .verb-btn {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    background: none;
+    border: none;
+    color: #ccc;
+    text-align: left;
+    padding: 9px 16px;
+    cursor: pointer;
+    font-size: 0.92rem;
+    transition: background 0.15s, color 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .verb-btn:hover { background: #2a2a2a; color: white; }
+  .verb-btn.active { background: #2a2a2a; color: var(--gold); border-left-color: var(--gold); font-weight: 600; }
+  .verb-btn .en { font-size: 0.75rem; color: #777; }
+  .verb-btn.active .en { color: #b8960a; }
+  .verb-btn.hidden { display: none; }
+
+  .main { flex: 1; padding: 32px 28px; max-width: 900px; }
+
+  .welcome { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .welcome h2 { font-size: 2rem; color: var(--black); margin-bottom: 12px; }
+  .welcome .flag { font-size: 3rem; margin-bottom: 16px; }
+  .welcome p { max-width: 480px; margin: 0 auto 8px; line-height: 1.6; }
+
+  .verb-detail { animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .verb-header { border-bottom: 2px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
+  .verb-root-word { font-size: 2.6rem; font-weight: 800; color: var(--black); letter-spacing: -1px; }
+  .verb-en-meaning { font-size: 1.1rem; color: var(--muted); margin: 4px 0 12px; }
+  .verb-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag { font-size: 0.75rem; padding: 3px 10px; border-radius: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tag-reg { background: #e8f5e9; color: #2e7d32; }
+  .tag-irr { background: #fce4ec; color: #c62828; }
+
+  .root-example { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 28px; }
+  .root-example h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 10px; }
+  .example-row { margin-bottom: 8px; }
+  .example-de { font-size: 0.98rem; color: var(--black); font-style: italic; }
+  .example-en { font-size: 0.88rem; color: var(--muted); }
+
+  .prefixes-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-weight: 700; margin-bottom: 14px; }
+  .prefix-count { color: var(--red); }
+
+  .prefix-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+
+  .prefix-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: box-shadow 0.15s; }
+  .prefix-card:hover { box-shadow: 0 3px 16px rgba(0,0,0,0.08); }
+
+  .prefix-card-head {
+    background: var(--prefix-bg);
+    border-bottom: 1px solid var(--prefix-border);
+    padding: 12px 18px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .prefix-word { font-size: 1.3rem; font-weight: 700; color: var(--black); }
+  .prefix-highlight { color: var(--red); }
+  .prefix-meaning { font-size: 0.9rem; color: var(--muted); }
+  .prefix-badge {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .prefix-badge.sep { background: #bbdefb; color: #1565c0; }
+  .prefix-badge.insep { background: #fce4ec; color: #c62828; }
+
+  .prefix-card-body { padding: 14px 18px; }
+  .prefix-example {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    align-items: start;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f0ede5;
+  }
+  .prefix-example:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .ex-num { font-size: 0.7rem; color: var(--muted); padding-top: 3px; }
+  .ex-de { font-size: 0.93rem; font-style: italic; color: var(--black); }
+  .ex-en { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+  @media (max-width: 700px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; max-height: 220px; position: static; }
+    .main { padding: 20px 16px; }
+    .verb-root-word { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-stripe">
+    <div class="stripe-black"></div>
+    <div class="stripe-red"></div>
+    <div class="stripe-gold"></div>
+  </div>
+  <div class="header-inner">
+    <div class="logo">German <span>Verb</span> Explorer</div>
+    <div class="subtitle">40 essential verbs &middot; prefix forms &middot; examples &amp; translations</div>
+    <input type="text" id="search" placeholder="Search verbs&hellip;" autocomplete="off">
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-label">Root Verbs</div>
+    <div id="verb-list"></div>
+  </nav>
+  <main class="main" id="main-content">
+    <div class="welcome">
+      <div class="flag">&#127465;&#127466;</div>
+      <h2>Learn German Verbs</h2>
+      <p>Select any verb from the sidebar to explore its root meaning, prefix forms, and real example sentences with English translations.</p>
+      <p style="margin-top:16px;font-size:0.85rem;">Use the search box to quickly find a verb. Red prefixes mark the separable/inseparable part.</p>
+    </div>
+  </main>
+</div>
+
+<script>
+const verbs = [
+  {
+    root: "sagen", en: "to say", type: "reg",
+    forms: ["Ich sage die Wahrheit.", "I say the truth.", "Er sagt nichts.", "He says nothing."],
+    prefixes: [
+      { word: "absagen", prefix: "ab", meaning: "to cancel", sep: true,
+        examples: [["Er hat das Treffen abgesagt.", "He cancelled the meeting."], ["Ich muss leider absagen.", "I unfortunately have to cancel."]] },
+      { word: "ansagen", prefix: "an", meaning: "to announce", sep: true,
+        examples: [["Der Moderator sagt das Programm an.", "The host announces the program."], ["Sie sagte ihre Ankunft an.", "She announced her arrival."]] },
+      { word: "aussagen", prefix: "aus", meaning: "to testify / to state", sep: true,
+        examples: [["Er sagte vor Gericht aus.", "He testified in court."], ["Was sagt das über ihn aus?", "What does that say about him?"]] },
+      { word: "zusagen", prefix: "zu", meaning: "to accept / to appeal to", sep: true,
+        examples: [["Sie hat der Einladung zugesagt.", "She accepted the invitation."], ["Das sagt mir sehr zu.", "That appeals to me very much."]] },
+      { word: "versagen", prefix: "ver", meaning: "to fail / to malfunction", sep: false,
+        examples: [["Die Bremsen haben versagt.", "The brakes failed."], ["Er versagte bei der Prüfung.", "He failed the exam."]] },
+      { word: "besagen", prefix: "be", meaning: "to mean / to state", sep: false,
+        examples: [["Was besagt dieses Gesetz?", "What does this law state?"], ["Das besagt gar nichts.", "That doesn't mean anything."]] },
+      { word: "vorhersagen", prefix: "vorher", meaning: "to predict / to forecast", sep: true,
+        examples: [["Er sagte das Wetter vorher.", "He predicted the weather."], ["Niemand konnte es vorhersagen.", "Nobody could have predicted it."]] }
+    ]
+  },
+  {
+    root: "gehen", en: "to go", type: "irr",
+    forms: ["Ich gehe nach Hause.", "I am going home.", "Wie geht es dir?", "How are you?"],
+    prefixes: [
+      { word: "ausgehen", prefix: "aus", meaning: "to go out / to run out", sep: true,
+        examples: [["Wir gehen heute Abend aus.", "We are going out tonight."], ["Das Licht ist ausgegangen.", "The light went out."]] },
+      { word: "eingehen", prefix: "ein", meaning: "to shrink / to agree to", sep: true,
+        examples: [["Die Wolle ist beim Waschen eingegangen.", "The wool shrank when washed."], ["Er ging auf den Vorschlag ein.", "He agreed to the proposal."]] },
+      { word: "aufgehen", prefix: "auf", meaning: "to rise / to open up", sep: true,
+        examples: [["Die Sonne geht um 6 auf.", "The sun rises at 6."], ["Die Rechnung geht nicht auf.", "The calculation doesn't add up."]] },
+      { word: "vorgehen", prefix: "vor", meaning: "to proceed / to take action", sep: true,
+        examples: [["Wir müssen vorsichtig vorgehen.", "We must proceed carefully."], ["Die Polizei geht gegen Kriminelle vor.", "The police are taking action against criminals."]] },
+      { word: "vergehen", prefix: "ver", meaning: "to pass (time) / to fade", sep: false,
+        examples: [["Die Zeit vergeht schnell.", "Time passes quickly."], ["Der Schmerz ist vergangen.", "The pain has passed."]] },
+      { word: "zugehen", prefix: "zu", meaning: "to approach / to close", sep: true,
+        examples: [["Er geht auf mich zu.", "He is approaching me."], ["Die Tür geht nicht zu.", "The door doesn't close."]] },
+      { word: "angehen", prefix: "an", meaning: "to concern / to turn on", sep: true,
+        examples: [["Das geht dich nichts an.", "That doesn't concern you."], ["Das Licht geht an.", "The light turns on."]] },
+      { word: "losgehen", prefix: "los", meaning: "to start / to set off", sep: true,
+        examples: [["Die Party geht um 8 los.", "The party starts at 8."], ["Wir gehen jetzt los.", "We are setting off now."]] }
+    ]
+  },
+  {
+    root: "kommen", en: "to come", type: "irr",
+    forms: ["Er kommt morgen.", "He is coming tomorrow.", "Woher kommst du?", "Where do you come from?"],
+    prefixes: [
+      { word: "ankommen", prefix: "an", meaning: "to arrive / to depend on", sep: true,
+        examples: [["Wir kommen um 10 Uhr an.", "We arrive at 10 o'clock."], ["Es kommt darauf an.", "It depends on that."]] },
+      { word: "aufkommen", prefix: "auf", meaning: "to arise / to cover costs", sep: true,
+        examples: [["Neuer Wind ist aufgekommen.", "A new wind has arisen."], ["Er kommt für die Kosten auf.", "He covers the costs."]] },
+      { word: "auskommen", prefix: "aus", meaning: "to get along / to manage", sep: true,
+        examples: [["Wir kommen gut miteinander aus.", "We get along well with each other."], ["Sie kommt mit wenig Geld aus.", "She manages with little money."]] },
+      { word: "bekommen", prefix: "be", meaning: "to receive / to get", sep: false,
+        examples: [["Ich bekomme ein Paket.", "I am receiving a package."], ["Er bekam gute Noten.", "He got good grades."]] },
+      { word: "entkommen", prefix: "ent", meaning: "to escape", sep: false,
+        examples: [["Der Dieb ist entkommen.", "The thief escaped."], ["Sie konnte dem Feuer entkommen.", "She was able to escape the fire."]] },
+      { word: "mitkommen", prefix: "mit", meaning: "to come along", sep: true,
+        examples: [["Kommst du mit?", "Are you coming along?"], ["Alle kamen mit.", "Everyone came along."]] },
+      { word: "vorkommen", prefix: "vor", meaning: "to occur / to seem", sep: true,
+        examples: [["So etwas kommt selten vor.", "Such a thing rarely occurs."], ["Das kommt mir bekannt vor.", "That seems familiar to me."]] },
+      { word: "überkommen", prefix: "über", meaning: "to come over (a feeling)", sep: false,
+        examples: [["Angst überkam ihn.", "Fear came over him."], ["Ein Gefühl überkam mich.", "A feeling came over me."]] }
+    ]
+  },
+  {
+    root: "machen", en: "to make / to do", type: "reg",
+    forms: ["Was machst du?", "What are you doing?", "Ich mache Hausaufgaben.", "I am doing homework."],
+    prefixes: [
+      { word: "aufmachen", prefix: "auf", meaning: "to open", sep: true,
+        examples: [["Mach bitte die Tür auf.", "Please open the door."], ["Er hat ein Geschäft aufgemacht.", "He opened a shop."]] },
+      { word: "zumachen", prefix: "zu", meaning: "to close / to shut", sep: true,
+        examples: [["Mach das Fenster zu!", "Close the window!"], ["Das Geschäft macht zu.", "The shop is closing."]] },
+      { word: "ausmachen", prefix: "aus", meaning: "to turn off / to matter / to agree", sep: true,
+        examples: [["Mach das Licht aus!", "Turn off the light!"], ["Das macht mir nichts aus.", "That doesn't matter to me."]] },
+      { word: "anmachen", prefix: "an", meaning: "to turn on / to flirt with", sep: true,
+        examples: [["Mach den Fernseher an.", "Turn on the TV."], ["Er hat sie angemacht.", "He flirted with her."]] },
+      { word: "nachmachen", prefix: "nach", meaning: "to imitate / to copy", sep: true,
+        examples: [["Das Kind macht alles nach.", "The child imitates everything."], ["Du machst ihn nach.", "You are imitating him."]] },
+      { word: "vormachen", prefix: "vor", meaning: "to demonstrate / to pretend", sep: true,
+        examples: [["Mach es mir vor.", "Show me how to do it."], ["Du machst dir nichts vor.", "You're not fooling yourself."]] },
+      { word: "durchmachen", prefix: "durch", meaning: "to go through / to endure", sep: true,
+        examples: [["Sie hat viel durchgemacht.", "She has been through a lot."], ["Wir machten die Nacht durch.", "We stayed up all night."]] }
+    ]
+  },
+  {
+    root: "nehmen", en: "to take", type: "irr",
+    forms: ["Nimm dir Zeit.", "Take your time.", "Ich nehme den Bus.", "I take the bus."],
+    prefixes: [
+      { word: "annehmen", prefix: "an", meaning: "to accept / to assume", sep: true,
+        examples: [["Sie nimmt das Angebot an.", "She accepts the offer."], ["Ich nehme an, er kommt.", "I assume he is coming."]] },
+      { word: "aufnehmen", prefix: "auf", meaning: "to record / to take in", sep: true,
+        examples: [["Wir nehmen das Interview auf.", "We are recording the interview."], ["Er wurde ins Team aufgenommen.", "He was taken onto the team."]] },
+      { word: "mitnehmen", prefix: "mit", meaning: "to take along", sep: true,
+        examples: [["Nimm deinen Schirm mit.", "Take your umbrella along."], ["Kann ich dich mitnehmen?", "Can I give you a lift?"]] },
+      { word: "übernehmen", prefix: "über", meaning: "to take over", sep: false,
+        examples: [["Er übernimmt die Firma.", "He is taking over the company."], ["Sie übernahm die Verantwortung.", "She took on the responsibility."]] },
+      { word: "abnehmen", prefix: "ab", meaning: "to lose weight / to decrease", sep: true,
+        examples: [["Sie nimmt ab.", "She is losing weight."], ["Nimm den Hut ab!", "Take off your hat!"]] },
+      { word: "zunehmen", prefix: "zu", meaning: "to gain weight / to increase", sep: true,
+        examples: [["Er hat zugenommen.", "He has gained weight."], ["Die Probleme nehmen zu.", "The problems are increasing."]] },
+      { word: "vernehmen", prefix: "ver", meaning: "to interrogate / to hear", sep: false,
+        examples: [["Die Polizei vernahm den Zeugen.", "The police interrogated the witness."], ["Ein Geräusch war zu vernehmen.", "A sound could be heard."]] },
+      { word: "einnehmen", prefix: "ein", meaning: "to take (medicine) / to earn", sep: true,
+        examples: [["Er nimmt die Tabletten ein.", "He takes the tablets."], ["Das Unternehmen nimmt viel ein.", "The company earns a lot."]] }
+    ]
+  },
+  {
+    root: "stehen", en: "to stand", type: "irr",
+    forms: ["Er steht vor der Tür.", "He is standing at the door.", "Das steht dir gut.", "That suits you well."],
+    prefixes: [
+      { word: "aufstehen", prefix: "auf", meaning: "to get up / to rise", sep: true,
+        examples: [["Ich stehe um 7 Uhr auf.", "I get up at 7 o'clock."], ["Die Zuschauer standen auf.", "The audience rose."]] },
+      { word: "bestehen", prefix: "be", meaning: "to pass (exam) / to insist / to exist", sep: false,
+        examples: [["Sie bestand die Prüfung.", "She passed the exam."], ["Er besteht auf seiner Meinung.", "He insists on his opinion."]] },
+      { word: "verstehen", prefix: "ver", meaning: "to understand", sep: false,
+        examples: [["Ich verstehe dich nicht.", "I don't understand you."], ["Verstehst du mich?", "Do you understand me?"]] },
+      { word: "entstehen", prefix: "ent", meaning: "to arise / to develop", sep: false,
+        examples: [["Neue Ideen entstehen langsam.", "New ideas develop slowly."], ["Ein Brand ist entstanden.", "A fire broke out."]] },
+      { word: "gestehen", prefix: "ge", meaning: "to confess", sep: false,
+        examples: [["Er gestand das Verbrechen.", "He confessed to the crime."], ["Ich muss gestehen, es war falsch.", "I must admit, it was wrong."]] },
+      { word: "widerstehen", prefix: "wider", meaning: "to resist / to withstand", sep: false,
+        examples: [["Sie widersteht der Versuchung.", "She resists the temptation."], ["Das Material widersteht Hitze.", "The material withstands heat."]] },
+      { word: "feststehen", prefix: "fest", meaning: "to be certain / to be fixed", sep: true,
+        examples: [["Es steht fest, dass er schuldig ist.", "It is certain that he is guilty."], ["Der Termin steht fest.", "The date is fixed."]] }
+    ]
+  },
+  {
+    root: "geben", en: "to give", type: "irr",
+    forms: ["Gib mir das Buch.", "Give me the book.", "Es gibt viele Möglichkeiten.", "There are many possibilities."],
+    prefixes: [
+      { word: "abgeben", prefix: "ab", meaning: "to hand in / to submit", sep: true,
+        examples: [["Er gab den Aufsatz ab.", "He submitted the essay."], ["Gib deinen Mantel ab.", "Hand in your coat."]] },
+      { word: "angeben", prefix: "an", meaning: "to indicate / to boast", sep: true,
+        examples: [["Gib deine Adresse an.", "Indicate your address."], ["Er gibt immer an.", "He is always boasting."]] },
+      { word: "aufgeben", prefix: "auf", meaning: "to give up / to assign", sep: true,
+        examples: [["Gib nicht auf!", "Don't give up!"], ["Die Lehrerin gibt Hausaufgaben auf.", "The teacher assigns homework."]] },
+      { word: "ausgeben", prefix: "aus", meaning: "to spend money / to issue", sep: true,
+        examples: [["Er gibt viel Geld aus.", "He spends a lot of money."], ["Pässe werden hier ausgegeben.", "Passports are issued here."]] },
+      { word: "vergeben", prefix: "ver", meaning: "to forgive / to award", sep: false,
+        examples: [["Kannst du mir vergeben?", "Can you forgive me?"], ["Der Preis wird vergeben.", "The prize is being awarded."]] },
+      { word: "übergeben", prefix: "über", meaning: "to hand over / to transfer", sep: false,
+        examples: [["Er übergab die Schlüssel.", "He handed over the keys."], ["Das Projekt wurde übergeben.", "The project was transferred."]] },
+      { word: "zugeben", prefix: "zu", meaning: "to admit / to add", sep: true,
+        examples: [["Er gibt seinen Fehler zu.", "He admits his mistake."], ["Gib etwas Salz zu.", "Add a little salt."]] }
+    ]
+  },
+  {
+    root: "sehen", en: "to see", type: "irr",
+    forms: ["Ich sehe einen Vogel.", "I see a bird.", "Siehst du das?", "Do you see that?"],
+    prefixes: [
+      { word: "ansehen", prefix: "an", meaning: "to look at / to watch", sep: true,
+        examples: [["Sieh das Bild an.", "Look at the picture."], ["Ich sehe mir den Film an.", "I am watching the film."]] },
+      { word: "aussehen", prefix: "aus", meaning: "to look / to appear", sep: true,
+        examples: [["Du siehst müde aus.", "You look tired."], ["Wie sieht er aus?", "What does he look like?"]] },
+      { word: "einsehen", prefix: "ein", meaning: "to realize / to see reason", sep: true,
+        examples: [["Sie sieht ihren Fehler ein.", "She realizes her mistake."], ["Du siehst das nicht ein.", "You won't see reason."]] },
+      { word: "übersehen", prefix: "über", meaning: "to overlook / to miss", sep: false,
+        examples: [["Er hat den Fehler übersehen.", "He overlooked the mistake."], ["Das ist leicht zu übersehen.", "That is easy to miss."]] },
+      { word: "vorsehen", prefix: "vor", meaning: "to plan / to provide for", sep: true,
+        examples: [["Das Gesetz sieht das vor.", "The law provides for that."], ["Er sieht Probleme vor.", "He is anticipating problems."]] },
+      { word: "absehen", prefix: "ab", meaning: "to foresee / to refrain from", sep: true,
+        examples: [["Wir sehen davon ab.", "We refrain from that."], ["Das Ende ist nicht abzusehen.", "The end is not foreseeable."]] },
+      { word: "fernsehen", prefix: "fern", meaning: "to watch TV", sep: true,
+        examples: [["Wir sehen jeden Abend fern.", "We watch TV every evening."], ["Das Kind sieht zu viel fern.", "The child watches too much TV."]] }
+    ]
+  },
+  {
+    root: "fahren", en: "to drive / to travel", type: "irr",
+    forms: ["Ich fahre zur Arbeit.", "I drive to work.", "Fährst du mit dem Auto?", "Are you going by car?"],
+    prefixes: [
+      { word: "abfahren", prefix: "ab", meaning: "to depart / to leave", sep: true,
+        examples: [["Der Zug fährt um 8 ab.", "The train departs at 8."], ["Wann fährt das Schiff ab?", "When does the ship depart?"]] },
+      { word: "einfahren", prefix: "ein", meaning: "to pull in / to drive in", sep: true,
+        examples: [["Der Zug fährt in den Bahnhof ein.", "The train is pulling into the station."], ["Das Auto fährt in die Garage ein.", "The car is driving into the garage."]] },
+      { word: "erfahren", prefix: "er", meaning: "to learn / to find out / to experience", sep: false,
+        examples: [["Ich habe es gerade erfahren.", "I just found out."], ["Er erfuhr die Wahrheit.", "He learned the truth."]] },
+      { word: "mitfahren", prefix: "mit", meaning: "to ride along / to get a lift", sep: true,
+        examples: [["Kannst du mich mitfahren lassen?", "Can you give me a ride?"], ["Ich fahre mit dem Bus mit.", "I'm riding along on the bus."]] },
+      { word: "überfahren", prefix: "über", meaning: "to run over / to cross", sep: false,
+        examples: [["Er hat eine Katze überfahren.", "He ran over a cat."], ["Das Auto überfuhr eine rote Ampel.", "The car ran a red light."]] },
+      { word: "vorfahren", prefix: "vor", meaning: "to pull up / to drive ahead", sep: true,
+        examples: [["Das Taxi fährt vor.", "The taxi pulls up."], ["Fahr schon mal vor!", "Drive on ahead!"]] },
+      { word: "verfahren", prefix: "ver", meaning: "to get lost / to proceed", sep: false,
+        examples: [["Wir haben uns verfahren.", "We got lost."], ["Wie sollen wir verfahren?", "How should we proceed?"]] }
+    ]
+  },
+  {
+    root: "laufen", en: "to run / to walk", type: "irr",
+    forms: ["Sie läuft jeden Morgen.", "She runs every morning.", "Das Programm läuft gut.", "The program runs well."],
+    prefixes: [
+      { word: "ablaufen", prefix: "ab", meaning: "to expire / to unfold", sep: true,
+        examples: [["Mein Pass läuft ab.", "My passport is expiring."], ["Wie ist es abgelaufen?", "How did it unfold?"]] },
+      { word: "anlaufen", prefix: "an", meaning: "to start up / to fog up", sep: true,
+        examples: [["Die Maschine läuft an.", "The machine is starting up."], ["Der Spiegel läuft an.", "The mirror is fogging up."]] },
+      { word: "auslaufen", prefix: "aus", meaning: "to run out / to expire", sep: true,
+        examples: [["Das Schiff läuft aus.", "The ship is sailing out."], ["Der Vertrag läuft aus.", "The contract expires."]] },
+      { word: "verlaufen", prefix: "ver", meaning: "to get lost / to go smoothly", sep: false,
+        examples: [["Wir haben uns verlaufen.", "We got lost."], ["Alles verlief reibungslos.", "Everything went smoothly."]] },
+      { word: "weglaufen", prefix: "weg", meaning: "to run away", sep: true,
+        examples: [["Das Kind lief weg.", "The child ran away."], ["Lauf nicht weg!", "Don't run away!"]] },
+      { word: "zulaufen", prefix: "zu", meaning: "to run towards", sep: true,
+        examples: [["Der Hund läuft auf mich zu.", "The dog is running towards me."], ["Die Straße läuft zu einem Punkt zu.", "The road tapers to a point."]] },
+      { word: "durchlaufen", prefix: "durch", meaning: "to run through / to go through", sep: true,
+        examples: [["Er lief das Programm durch.", "He ran through the program."], ["Das Wasser läuft durch.", "The water runs through."]] }
+    ]
+  },
+  {
+    root: "schreiben", en: "to write", type: "irr",
+    forms: ["Ich schreibe einen Brief.", "I am writing a letter.", "Schreib das auf.", "Write that down."],
+    prefixes: [
+      { word: "aufschreiben", prefix: "auf", meaning: "to write down / to note", sep: true,
+        examples: [["Schreib die Nummer auf.", "Write down the number."], ["Er schrieb alles auf.", "He noted everything down."]] },
+      { word: "abschreiben", prefix: "ab", meaning: "to copy / to write off", sep: true,
+        examples: [["Du hast abgeschrieben!", "You copied (cheated)!"], ["Die Kosten kann man abschreiben.", "The costs can be written off."]] },
+      { word: "beschreiben", prefix: "be", meaning: "to describe", sep: false,
+        examples: [["Beschreibe die Person.", "Describe the person."], ["Er beschrieb den Weg.", "He described the way."]] },
+      { word: "ausschreiben", prefix: "aus", meaning: "to write out / to advertise a job", sep: true,
+        examples: [["Die Stelle wird ausgeschrieben.", "The position is being advertised."], ["Schreib das Wort aus.", "Write the word out in full."]] },
+      { word: "einschreiben", prefix: "ein", meaning: "to enroll / to send by registered mail", sep: true,
+        examples: [["Ich schreibe mich an der Uni ein.", "I am enrolling at university."], ["Der Brief wurde eingeschrieben.", "The letter was sent by registered mail."]] },
+      { word: "unterschreiben", prefix: "unter", meaning: "to sign", sep: true,
+        examples: [["Unterschreib hier bitte.", "Please sign here."], ["Er unterschrieb den Vertrag.", "He signed the contract."]] },
+      { word: "vorschreiben", prefix: "vor", meaning: "to prescribe / to dictate", sep: true,
+        examples: [["Das Gesetz schreibt das vor.", "The law prescribes that."], ["Du kannst mir nichts vorschreiben.", "You can't tell me what to do."]] }
+    ]
+  },
+  {
+    root: "bringen", en: "to bring", type: "irr",
+    forms: ["Bring mir bitte Wasser.", "Please bring me water.", "Das bringt nichts.", "That's no use."],
+    prefixes: [
+      { word: "mitbringen", prefix: "mit", meaning: "to bring along", sep: true,
+        examples: [["Bring etwas zu essen mit.", "Bring something to eat along."], ["Was hast du mitgebracht?", "What did you bring along?"]] },
+      { word: "verbringen", prefix: "ver", meaning: "to spend (time)", sep: false,
+        examples: [["Wir verbrachten den Urlaub in Italien.", "We spent the holiday in Italy."], ["Er verbringt viel Zeit draußen.", "He spends a lot of time outside."]] },
+      { word: "einbringen", prefix: "ein", meaning: "to bring in / to contribute", sep: true,
+        examples: [["Das bringt mir nichts ein.", "That brings me no benefit."], ["Er brachte gute Ideen ein.", "He contributed good ideas."]] },
+      { word: "anbringen", prefix: "an", meaning: "to attach / to install / to mention", sep: true,
+        examples: [["Ich bringe ein Schild an.", "I am putting up a sign."], ["Sie brachte ihre Kritik an.", "She mentioned her criticism."]] },
+      { word: "umbringen", prefix: "um", meaning: "to kill", sep: true,
+        examples: [["Er brachte ihn um.", "He killed him."], ["Es bringt mich um.", "It's killing me (figurative)."]] },
+      { word: "aufbringen", prefix: "auf", meaning: "to raise / to muster / to infuriate", sep: true,
+        examples: [["Er brachte das Geld auf.", "He raised the money."], ["Das bringt mich auf.", "That infuriates me."]] },
+      { word: "beibringen", prefix: "bei", meaning: "to teach / to instil", sep: true,
+        examples: [["Sie brachte ihm Deutsch bei.", "She taught him German."], ["Wer hat dir das beigebracht?", "Who taught you that?"]] }
+    ]
+  },
+  {
+    root: "halten", en: "to hold / to stop", type: "irr",
+    forms: ["Halt die Tür!", "Hold the door!", "Der Bus hält hier.", "The bus stops here."],
+    prefixes: [
+      { word: "anhalten", prefix: "an", meaning: "to stop / to encourage", sep: true,
+        examples: [["Halt das Auto an!", "Stop the car!"], ["Er hält zum Sparen an.", "He encourages saving."]] },
+      { word: "aufhalten", prefix: "auf", meaning: "to stop / to delay / to stay", sep: true,
+        examples: [["Was hält dich auf?", "What is holding you up?"], ["Ich halte mich in Berlin auf.", "I am staying in Berlin."]] },
+      { word: "behalten", prefix: "be", meaning: "to keep / to remember", sep: false,
+        examples: [["Ich behalte das Buch.", "I am keeping the book."], ["Behalte es für dich.", "Keep it to yourself."]] },
+      { word: "erhalten", prefix: "er", meaning: "to receive / to preserve", sep: false,
+        examples: [["Ich habe einen Brief erhalten.", "I received a letter."], ["Das Denkmal ist gut erhalten.", "The monument is well preserved."]] },
+      { word: "aushalten", prefix: "aus", meaning: "to endure / to bear", sep: true,
+        examples: [["Ich halte es nicht mehr aus.", "I can't take it anymore."], ["Sie hält viel aus.", "She endures a lot."]] },
+      { word: "unterhalten", prefix: "unter", meaning: "to entertain / to converse / to maintain", sep: false,
+        examples: [["Er unterhält die Gäste.", "He entertains the guests."], ["Wir unterhalten uns.", "We are having a conversation."]] },
+      { word: "zurückhalten", prefix: "zurück", meaning: "to hold back / to restrain", sep: true,
+        examples: [["Sie hält ihre Meinung zurück.", "She holds back her opinion."], ["Halte ihn zurück!", "Hold him back!"]] }
+    ]
+  },
+  {
+    root: "denken", en: "to think", type: "irr",
+    forms: ["Ich denke oft an dich.", "I often think of you.", "Was denkst du?", "What do you think?"],
+    prefixes: [
+      { word: "nachdenken", prefix: "nach", meaning: "to think about / to reflect", sep: true,
+        examples: [["Denk darüber nach.", "Think about it."], ["Er denkt lange nach.", "He thinks for a long time."]] },
+      { word: "ausdenken", prefix: "aus", meaning: "to think up / to invent", sep: true,
+        examples: [["Sie hat eine Geschichte ausgedacht.", "She thought up a story."], ["Das habe ich mir ausgedacht.", "I made that up."]] },
+      { word: "bedenken", prefix: "be", meaning: "to consider / to bear in mind", sep: false,
+        examples: [["Bedenke die Konsequenzen.", "Consider the consequences."], ["Das sollte man bedenken.", "One should bear that in mind."]] },
+      { word: "gedenken", prefix: "ge", meaning: "to commemorate / to intend", sep: false,
+        examples: [["Wir gedenken der Opfer.", "We commemorate the victims."], ["Ich gedenke zu reisen.", "I intend to travel."]] },
+      { word: "umdenken", prefix: "um", meaning: "to rethink / to change thinking", sep: true,
+        examples: [["Wir müssen umdenken.", "We need to rethink."], ["Die Gesellschaft denkt um.", "Society is changing its thinking."]] },
+      { word: "durchdenken", prefix: "durch", meaning: "to think through", sep: true,
+        examples: [["Denk das Problem durch.", "Think the problem through."], ["Er hat alles durchdacht.", "He has thought everything through."]] }
+    ]
+  },
+  {
+    root: "kennen", en: "to know (people/places)", type: "irr",
+    forms: ["Ich kenne ihn gut.", "I know him well.", "Kennst du Berlin?", "Do you know Berlin?"],
+    prefixes: [
+      { word: "erkennen", prefix: "er", meaning: "to recognize / to identify", sep: false,
+        examples: [["Ich erkenne ihn sofort.", "I recognize him immediately."], ["Der Richter erkannte ihn für schuldig.", "The judge found him guilty."]] },
+      { word: "bekennen", prefix: "be", meaning: "to confess / to profess", sep: false,
+        examples: [["Er bekannte sich schuldig.", "He confessed to being guilty."], ["Sie bekennt sich zum Glauben.", "She professes her faith."]] },
+      { word: "anerkennen", prefix: "an", meaning: "to acknowledge / to recognize officially", sep: true,
+        examples: [["Man muss seinen Mut anerkennen.", "One must acknowledge his courage."], ["Der Abschluss wird anerkannt.", "The degree is being recognized."]] },
+      { word: "verkennen", prefix: "ver", meaning: "to misjudge / to fail to recognize", sep: false,
+        examples: [["Du verkennst die Lage.", "You are misjudging the situation."], ["Er verkennt ihr Talent.", "He fails to recognize her talent."]] },
+      { word: "wiedererkennen", prefix: "wieder", meaning: "to recognize again", sep: true,
+        examples: [["Ich habe sie wiedererkannt.", "I recognized her again."], ["Er ist kaum wiederzuerkennen.", "He is barely recognizable."]] }
+    ]
+  },
+  {
+    root: "arbeiten", en: "to work", type: "reg",
+    forms: ["Ich arbeite bei einer Firma.", "I work at a company.", "Sie arbeitet hart.", "She works hard."],
+    prefixes: [
+      { word: "bearbeiten", prefix: "be", meaning: "to process / to edit / to work on", sep: false,
+        examples: [["Er bearbeitet den Antrag.", "He is processing the application."], ["Sie bearbeitete das Foto.", "She edited the photo."]] },
+      { word: "überarbeiten", prefix: "über", meaning: "to revise / to overwork", sep: false,
+        examples: [["Er überarbeitete den Text.", "He revised the text."], ["Sie hat sich überarbeitet.", "She has overworked herself."]] },
+      { word: "mitarbeiten", prefix: "mit", meaning: "to collaborate / to cooperate", sep: true,
+        examples: [["Er arbeitet am Projekt mit.", "He is collaborating on the project."], ["Alle sollen mitarbeiten.", "Everyone should cooperate."]] },
+      { word: "aufarbeiten", prefix: "auf", meaning: "to work through / to process emotionally", sep: true,
+        examples: [["Sie arbeitet die Vergangenheit auf.", "She is working through the past."], ["Den Rückstand aufarbeiten.", "To work through the backlog."]] },
+      { word: "verarbeiten", prefix: "ver", meaning: "to process / to cope with", sep: false,
+        examples: [["Die Fabrik verarbeitet Holz.", "The factory processes wood."], ["Er verarbeitet den Verlust.", "He is coping with the loss."]] },
+      { word: "ausarbeiten", prefix: "aus", meaning: "to work out / to develop (a plan)", sep: true,
+        examples: [["Arbeite den Plan aus.", "Work out the plan."], ["Sie arbeiteten ein Konzept aus.", "They developed a concept."]] }
+    ]
+  },
+  {
+    root: "spielen", en: "to play", type: "reg",
+    forms: ["Die Kinder spielen draußen.", "The children are playing outside.", "Er spielt Gitarre.", "He plays guitar."],
+    prefixes: [
+      { word: "ausspielen", prefix: "aus", meaning: "to play out / to exploit", sep: true,
+        examples: [["Er spielt seine Karten aus.", "He plays his cards."], ["Er spielt sie gegeneinander aus.", "He plays them off against each other."]] },
+      { word: "vorspielen", prefix: "vor", meaning: "to perform / to play for someone", sep: true,
+        examples: [["Spiel mir etwas vor.", "Play something for me."], ["Er spielt mir nichts vor.", "He's not pretending with me."]] },
+      { word: "mitspielen", prefix: "mit", meaning: "to join in / to take part", sep: true,
+        examples: [["Darf ich mitspielen?", "May I join in?"], ["Er spielt in der Band mit.", "He plays in the band."]] },
+      { word: "abspielen", prefix: "ab", meaning: "to play (a recording) / to happen", sep: true,
+        examples: [["Spiel das Video ab.", "Play the video."], ["Was spielt sich dort ab?", "What is happening there?"]] },
+      { word: "einspielen", prefix: "ein", meaning: "to earn / to warm up / to rehearse", sep: true,
+        examples: [["Der Film spielt viel Geld ein.", "The movie earns a lot of money."], ["Die Musiker spielen sich ein.", "The musicians are warming up."]] },
+      { word: "überspielen", prefix: "über", meaning: "to cover up / to overwrite a recording", sep: false,
+        examples: [["Er überspielt seine Nervosität.", "He covers up his nervousness."], ["Das Band wurde überspielt.", "The tape was overwritten."]] }
+    ]
+  },
+  {
+    root: "sprechen", en: "to speak", type: "irr",
+    forms: ["Sprichst du Deutsch?", "Do you speak German?", "Er spricht leise.", "He speaks quietly."],
+    prefixes: [
+      { word: "besprechen", prefix: "be", meaning: "to discuss", sep: false,
+        examples: [["Wir besprechen das Problem.", "We discuss the problem."], ["Das wurde bereits besprochen.", "That was already discussed."]] },
+      { word: "versprechen", prefix: "ver", meaning: "to promise / to make a slip of the tongue", sep: false,
+        examples: [["Ich verspreche es dir.", "I promise you."], ["Er hat sich versprochen.", "He made a slip of the tongue."]] },
+      { word: "ansprechen", prefix: "an", meaning: "to address / to appeal to", sep: true,
+        examples: [["Er spricht sie an.", "He addresses her."], ["Das spricht mich an.", "That appeals to me."]] },
+      { word: "aussprechen", prefix: "aus", meaning: "to pronounce / to express", sep: true,
+        examples: [["Wie spricht man das aus?", "How do you pronounce that?"], ["Ich spreche meinen Dank aus.", "I express my gratitude."]] },
+      { word: "entsprechen", prefix: "ent", meaning: "to correspond to / to meet expectations", sep: false,
+        examples: [["Das entspricht meinen Erwartungen.", "That meets my expectations."], ["Die Rechnung entspricht nicht.", "The bill does not correspond."]] },
+      { word: "widersprechen", prefix: "wider", meaning: "to contradict / to object", sep: false,
+        examples: [["Er widerspricht mir.", "He contradicts me."], ["Das widerspricht den Fakten.", "That contradicts the facts."]] },
+      { word: "zusprechen", prefix: "zu", meaning: "to encourage / to award", sep: true,
+        examples: [["Er sprach ihr Mut zu.", "He encouraged her."], ["Das Sorgerecht wurde ihr zugesprochen.", "Custody was awarded to her."]] }
+    ]
+  },
+  {
+    root: "kaufen", en: "to buy", type: "reg",
+    forms: ["Ich kaufe Brot.", "I am buying bread.", "Was hast du gekauft?", "What did you buy?"],
+    prefixes: [
+      { word: "einkaufen", prefix: "ein", meaning: "to shop / to go shopping", sep: true,
+        examples: [["Wir gehen einkaufen.", "We are going shopping."], ["Hast du eingekauft?", "Have you done the shopping?"]] },
+      { word: "verkaufen", prefix: "ver", meaning: "to sell", sep: false,
+        examples: [["Er verkauft sein Auto.", "He is selling his car."], ["Das Haus wurde verkauft.", "The house was sold."]] },
+      { word: "abkaufen", prefix: "ab", meaning: "to buy from someone / to believe (fig.)", sep: true,
+        examples: [["Ich kaufe ihm das nicht ab.", "I don't believe him."], ["Er kaufte ihr das Auto ab.", "He bought the car from her."]] },
+      { word: "ankaufen", prefix: "an", meaning: "to purchase / to acquire", sep: true,
+        examples: [["Die Firma kauft Grundstücke an.", "The company is acquiring properties."], ["Er kauft Antiquitäten an.", "He purchases antiques."]] },
+      { word: "aufkaufen", prefix: "auf", meaning: "to buy up / to buy out", sep: true,
+        examples: [["Er kauft alle Aktien auf.", "He is buying up all the shares."], ["Der Konkurrent wurde aufgekauft.", "The competitor was bought out."]] },
+      { word: "freikaufen", prefix: "frei", meaning: "to buy freedom / to ransom", sep: true,
+        examples: [["Er kaufte sich frei.", "He bought his freedom."], ["Die Geiseln wurden freigekauft.", "The hostages were ransomed."]] }
+    ]
+  },
+  {
+    root: "lernen", en: "to learn", type: "reg",
+    forms: ["Ich lerne Deutsch.", "I am learning German.", "Lernen macht Spaß.", "Learning is fun."],
+    prefixes: [
+      { word: "erlernen", prefix: "er", meaning: "to learn / to acquire a skill", sep: false,
+        examples: [["Sie erlernte das Handwerk.", "She learned the trade."], ["Ein Instrument erlernen.", "To learn an instrument."]] },
+      { word: "verlernen", prefix: "ver", meaning: "to unlearn / to forget a skill", sep: false,
+        examples: [["Er hat das Schwimmen verlernt.", "He has forgotten how to swim."], ["Fähigkeiten verlernt man schnell.", "Skills are quickly forgotten."]] },
+      { word: "anlernen", prefix: "an", meaning: "to train on the job", sep: true,
+        examples: [["Der Chef lernt ihn an.", "The boss is training him."], ["Sie wurde angelernt.", "She was trained on the job."]] },
+      { word: "umlernen", prefix: "um", meaning: "to retrain / to learn differently", sep: true,
+        examples: [["Er muss umlernen.", "He needs to retrain."], ["Die Arbeitnehmer lernen um.", "The employees are retraining."]] },
+      { word: "auslernen", prefix: "aus", meaning: "to complete an apprenticeship", sep: true,
+        examples: [["Man lernt nie aus.", "You never stop learning."], ["Er hat ausgelernt.", "He has completed his apprenticeship."]] }
+    ]
+  },
+  {
+    root: "leben", en: "to live", type: "reg",
+    forms: ["Sie lebt in München.", "She lives in Munich.", "Lebe wohl!", "Farewell! (Live well!)"],
+    prefixes: [
+      { word: "erleben", prefix: "er", meaning: "to experience / to witness", sep: false,
+        examples: [["Wir erlebten ein Abenteuer.", "We experienced an adventure."], ["Er erlebte den Krieg.", "He witnessed the war."]] },
+      { word: "überleben", prefix: "über", meaning: "to survive", sep: false,
+        examples: [["Sie überlebte den Unfall.", "She survived the accident."], ["Wenige haben überlebt.", "Few survived."]] },
+      { word: "aufleben", prefix: "auf", meaning: "to revive / to come alive", sep: true,
+        examples: [["Die Stadt lebt auf.", "The city is coming alive."], ["Er lebte auf.", "He came alive / perked up."]] },
+      { word: "zusammenleben", prefix: "zusammen", meaning: "to live together", sep: true,
+        examples: [["Sie leben zusammen.", "They live together."], ["Das Zusammenleben ist schwierig.", "Living together is difficult."]] },
+      { word: "ausleben", prefix: "aus", meaning: "to live out / to fulfil desires", sep: true,
+        examples: [["Sie lebt ihre Träume aus.", "She lives out her dreams."], ["Lebe dich aus!", "Express yourself freely!"]] },
+      { word: "fortleben", prefix: "fort", meaning: "to live on / to continue living", sep: true,
+        examples: [["Sein Erbe lebt fort.", "His legacy lives on."], ["Die Tradition lebt fort.", "The tradition lives on."]] }
+    ]
+  },
+  {
+    root: "stellen", en: "to place / to put", type: "reg",
+    forms: ["Stell die Vase auf den Tisch.", "Put the vase on the table.", "Er stellt Fragen.", "He asks questions."],
+    prefixes: [
+      { word: "vorstellen", prefix: "vor", meaning: "to introduce / to imagine", sep: true,
+        examples: [["Darf ich mich vorstellen?", "May I introduce myself?"], ["Ich kann mir das nicht vorstellen.", "I can't imagine that."]] },
+      { word: "herstellen", prefix: "her", meaning: "to produce / to manufacture", sep: true,
+        examples: [["Die Firma stellt Autos her.", "The company manufactures cars."], ["Das Produkt wird hier hergestellt.", "The product is manufactured here."]] },
+      { word: "feststellen", prefix: "fest", meaning: "to determine / to notice", sep: true,
+        examples: [["Ich stelle fest, dass er fehlt.", "I notice that he is absent."], ["Der Arzt stellte die Diagnose fest.", "The doctor determined the diagnosis."]] },
+      { word: "einstellen", prefix: "ein", meaning: "to hire / to adjust / to stop", sep: true,
+        examples: [["Die Firma stellt Mitarbeiter ein.", "The company is hiring employees."], ["Stell die Lautstärke ein.", "Adjust the volume."]] },
+      { word: "abstellen", prefix: "ab", meaning: "to park / to turn off", sep: true,
+        examples: [["Stell das Auto ab.", "Park the car."], ["Stell das Radio ab.", "Turn off the radio."]] },
+      { word: "darstellen", prefix: "dar", meaning: "to represent / to depict / to portray", sep: true,
+        examples: [["Das Bild stellt einen Helden dar.", "The picture depicts a hero."], ["Er stellt das Problem dar.", "He represents the problem."]] },
+      { word: "verstellen", prefix: "ver", meaning: "to disguise / to block", sep: false,
+        examples: [["Er verstellt seine Stimme.", "He disguises his voice."], ["Die Möbel verstellen den Weg.", "The furniture blocks the way."]] }
+    ]
+  },
+  {
+    root: "führen", en: "to lead", type: "reg",
+    forms: ["Er führt das Team.", "He leads the team.", "Sie führen ein Gespräch.", "They are having a conversation."],
+    prefixes: [
+      { word: "einführen", prefix: "ein", meaning: "to introduce / to import", sep: true,
+        examples: [["Sie führt die neue Kollegin ein.", "She introduces the new colleague."], ["Das Land führt Waren ein.", "The country imports goods."]] },
+      { word: "ausführen", prefix: "aus", meaning: "to carry out / to execute / to export", sep: true,
+        examples: [["Er führt den Auftrag aus.", "He carries out the order."], ["Die Ware wird ausgeführt.", "The goods are being exported."]] },
+      { word: "durchführen", prefix: "durch", meaning: "to carry out / to implement", sep: true,
+        examples: [["Wir führen das Experiment durch.", "We are carrying out the experiment."], ["Die Reform wurde durchgeführt.", "The reform was implemented."]] },
+      { word: "verführen", prefix: "ver", meaning: "to seduce / to tempt", sep: false,
+        examples: [["Der Duft verführt mich.", "The scent tempts me."], ["Er wurde verführt.", "He was seduced."]] },
+      { word: "vorführen", prefix: "vor", meaning: "to demonstrate / to show", sep: true,
+        examples: [["Er führt das Gerät vor.", "He demonstrates the device."], ["Der Film wird vorgeführt.", "The film is being shown."]] },
+      { word: "zurückführen", prefix: "zurück", meaning: "to lead back / to attribute to", sep: true,
+        examples: [["Das führt mich zurück.", "That leads me back."], ["Das ist darauf zurückzuführen.", "That is to be attributed to that."]] },
+      { word: "entführen", prefix: "ent", meaning: "to kidnap / to abduct", sep: false,
+        examples: [["Das Kind wurde entführt.", "The child was kidnapped."], ["Er entführte das Flugzeug.", "He hijacked the plane."]] }
+    ]
+  },
+  {
+    root: "fragen", en: "to ask", type: "reg",
+    forms: ["Ich frage den Lehrer.", "I ask the teacher.", "Frag mich nicht!", "Don't ask me!"],
+    prefixes: [
+      { word: "befragen", prefix: "be", meaning: "to question / to survey / to interview", sep: false,
+        examples: [["Die Polizei befragt Zeugen.", "The police are questioning witnesses."], ["Die Bevölkerung wurde befragt.", "The population was surveyed."]] },
+      { word: "anfragen", prefix: "an", meaning: "to inquire / to request", sep: true,
+        examples: [["Ich frage bei der Firma an.", "I am inquiring at the company."], ["Er fragte nach Verfügbarkeit an.", "He inquired about availability."]] },
+      { word: "nachfragen", prefix: "nach", meaning: "to follow up / to inquire further", sep: true,
+        examples: [["Ich frage nochmal nach.", "I will follow up again."], ["Sie fragte nach dem Preis nach.", "She inquired further about the price."]] },
+      { word: "hinterfragen", prefix: "hinter", meaning: "to question / to scrutinize", sep: true,
+        examples: [["Wir müssen das hinterfragen.", "We must question that."], ["Er hinterfragt alles.", "He scrutinizes everything."]] }
+    ]
+  },
+  {
+    root: "rufen", en: "to call / to shout", type: "irr",
+    forms: ["Sie ruft meinen Namen.", "She calls my name.", "Ruf mich an!", "Call me!"],
+    prefixes: [
+      { word: "anrufen", prefix: "an", meaning: "to call by phone", sep: true,
+        examples: [["Ich rufe dich an.", "I will call you."], ["Er hat mich angerufen.", "He called me."]] },
+      { word: "aufrufen", prefix: "auf", meaning: "to call upon / to summon / to appeal", sep: true,
+        examples: [["Er ruft zur Ruhe auf.", "He calls for calm."], ["Der Arzt ruft den nächsten Patienten auf.", "The doctor calls the next patient."]] },
+      { word: "ausrufen", prefix: "aus", meaning: "to exclaim / to proclaim", sep: true,
+        examples: [["Sie rief seinen Namen aus.", "She exclaimed his name."], ["Die Unabhängigkeit wurde ausgerufen.", "Independence was proclaimed."]] },
+      { word: "berufen", prefix: "be", meaning: "to appoint / to refer to", sep: false,
+        examples: [["Er wurde zum Direktor berufen.", "He was appointed director."], ["Sie beruft sich auf das Gesetz.", "She refers to the law."]] },
+      { word: "hervorrufen", prefix: "hervor", meaning: "to cause / to evoke", sep: true,
+        examples: [["Das ruft Probleme hervor.", "That causes problems."], ["Das rief Erinnerungen hervor.", "That evoked memories."]] },
+      { word: "widerrufen", prefix: "wider", meaning: "to revoke / to retract", sep: false,
+        examples: [["Er widerrief seine Aussage.", "He retracted his statement."], ["Das Angebot wurde widerrufen.", "The offer was revoked."]] }
+    ]
+  },
+  {
+    root: "fallen", en: "to fall", type: "irr",
+    forms: ["Er fällt vom Stuhl.", "He falls from the chair.", "Der Schnee fällt.", "The snow is falling."],
+    prefixes: [
+      { word: "auffallen", prefix: "auf", meaning: "to stand out / to be noticed", sep: true,
+        examples: [["Sie fällt auf.", "She stands out."], ["Es fiel mir sofort auf.", "I noticed it immediately."]] },
+      { word: "einfallen", prefix: "ein", meaning: "to come to mind / to collapse", sep: true,
+        examples: [["Mir fällt nichts ein.", "I can't think of anything."], ["Das Dach ist eingefallen.", "The roof collapsed."]] },
+      { word: "gefallen", prefix: "ge", meaning: "to like / to please", sep: false,
+        examples: [["Das gefällt mir.", "I like that."], ["Wie gefällt dir Berlin?", "How do you like Berlin?"]] },
+      { word: "ausfallen", prefix: "aus", meaning: "to be cancelled / to fail / to fall out", sep: true,
+        examples: [["Der Unterricht fällt aus.", "The class is cancelled."], ["Die Haare fallen aus.", "The hair is falling out."]] },
+      { word: "verfallen", prefix: "ver", meaning: "to decay / to expire / to succumb", sep: false,
+        examples: [["Das Gebäude verfällt.", "The building is decaying."], ["Die Garantie ist verfallen.", "The warranty has expired."]] },
+      { word: "durchfallen", prefix: "durch", meaning: "to fail an exam / to fall through", sep: true,
+        examples: [["Er ist durchgefallen.", "He failed the exam."], ["Der Plan fiel durch.", "The plan fell through."]] },
+      { word: "abfallen", prefix: "ab", meaning: "to fall off / to decline", sep: true,
+        examples: [["Das Blatt fällt ab.", "The leaf falls off."], ["Die Qualität fällt ab.", "The quality is declining."]] }
+    ]
+  },
+  {
+    root: "ziehen", en: "to pull / to move", type: "irr",
+    forms: ["Zieh an dem Seil.", "Pull on the rope.", "Wir ziehen um.", "We are moving house."],
+    prefixes: [
+      { word: "anziehen", prefix: "an", meaning: "to attract / to get dressed", sep: true,
+        examples: [["Zieh dich an.", "Get dressed."], ["Das Angebot zieht viele an.", "The offer attracts many."]] },
+      { word: "ausziehen", prefix: "aus", meaning: "to undress / to move out", sep: true,
+        examples: [["Zieh dich aus.", "Undress.", ], ["Er zieht aus der Wohnung aus.", "He is moving out of the apartment."]] },
+      { word: "einziehen", prefix: "ein", meaning: "to move in / to collect / to march in", sep: true,
+        examples: [["Sie ziehen in das Haus ein.", "They are moving into the house."], ["Die Miete wird eingezogen.", "The rent is being collected."]] },
+      { word: "erziehen", prefix: "er", meaning: "to raise / to educate children", sep: false,
+        examples: [["Sie erzieht ihre Kinder gut.", "She raises her children well."], ["Kinder müssen erzogen werden.", "Children must be raised."]] },
+      { word: "umziehen", prefix: "um", meaning: "to move house / to change clothes", sep: true,
+        examples: [["Wir ziehen nächsten Monat um.", "We are moving next month."], ["Ich muss mich umziehen.", "I need to change clothes."]] },
+      { word: "vorziehen", prefix: "vor", meaning: "to prefer / to pull forward", sep: true,
+        examples: [["Ich ziehe Kaffee vor.", "I prefer coffee."], ["Er zieht den Termin vor.", "He moves the appointment forward."]] },
+      { word: "beziehen", prefix: "be", meaning: "to move into / to refer to / to receive", sep: false,
+        examples: [["Er bezieht ein neues Amt.", "He is taking up a new office."], ["Ich beziehe mich auf den Artikel.", "I am referring to the article."]] }
+    ]
+  },
+  {
+    root: "treffen", en: "to meet / to hit", type: "irr",
+    forms: ["Wir treffen uns um 5.", "We meet at 5.", "Er trifft das Ziel.", "He hits the target."],
+    prefixes: [
+      { word: "antreffen", prefix: "an", meaning: "to find / to encounter", sep: true,
+        examples: [["Ich traf ihn zu Hause an.", "I found him at home."], ["Sie war schwer anzutreffen.", "She was hard to reach."]] },
+      { word: "betreffen", prefix: "be", meaning: "to concern / to affect", sep: false,
+        examples: [["Das betrifft dich.", "That concerns you."], ["Was die Kosten betrifft...", "As for the costs..."]] },
+      { word: "übertreffen", prefix: "über", meaning: "to surpass / to exceed", sep: false,
+        examples: [["Er übertrifft alle.", "He surpasses everyone."], ["Das übertraf meine Erwartungen.", "That exceeded my expectations."]] },
+      { word: "zutreffen", prefix: "zu", meaning: "to apply / to be accurate", sep: true,
+        examples: [["Das trifft auf mich zu.", "That applies to me."], ["Seine Beschreibung traf zu.", "His description was accurate."]] },
+      { word: "eintreffen", prefix: "ein", meaning: "to arrive / to come true", sep: true,
+        examples: [["Der Zug trifft pünktlich ein.", "The train arrives on time."], ["Seine Prophezeiung traf ein.", "His prophecy came true."]] },
+      { word: "zusammentreffen", prefix: "zusammen", meaning: "to meet / to coincide", sep: true,
+        examples: [["Wir trafen zufällig zusammen.", "We met by chance."], ["Die Ereignisse treffen zusammen.", "The events coincide."]] }
+    ]
+  },
+  {
+    root: "warten", en: "to wait", type: "reg",
+    forms: ["Ich warte auf den Bus.", "I am waiting for the bus.", "Warte mal!", "Wait a moment!"],
+    prefixes: [
+      { word: "abwarten", prefix: "ab", meaning: "to wait and see / to bide time", sep: true,
+        examples: [["Wir müssen abwarten.", "We need to wait and see."], ["Er wartet das Ergebnis ab.", "He is waiting for the result."]] },
+      { word: "aufwarten", prefix: "auf", meaning: "to serve / to wait on / to come up with", sep: true,
+        examples: [["Der Kellner wartet auf.", "The waiter is serving."], ["Er wartet mit einem Angebot auf.", "He comes up with an offer."]] },
+      { word: "erwarten", prefix: "er", meaning: "to expect / to await", sep: false,
+        examples: [["Ich erwarte eine Antwort.", "I expect an answer."], ["Das habe ich nicht erwartet.", "I didn't expect that."]] }
+    ]
+  },
+  {
+    root: "lassen", en: "to let / to leave / to have done", type: "irr",
+    forms: ["Lass mich in Ruhe.", "Leave me alone.", "Ich lasse das Auto reparieren.", "I have the car repaired."],
+    prefixes: [
+      { word: "ablassen", prefix: "ab", meaning: "to drain / to desist", sep: true,
+        examples: [["Er ließ das Wasser ab.", "He drained the water."], ["Lass davon ab!", "Desist from that!"]] },
+      { word: "zulassen", prefix: "zu", meaning: "to allow / to license", sep: true,
+        examples: [["Das ist nicht zulässig.", "That is not permitted."], ["Er lässt das Auto zu.", "He is registering the car."]] },
+      { word: "entlassen", prefix: "ent", meaning: "to dismiss / to fire / to discharge", sep: false,
+        examples: [["Er wurde entlassen.", "He was fired."], ["Der Patient wurde entlassen.", "The patient was discharged."]] },
+      { word: "verlassen", prefix: "ver", meaning: "to leave / to abandon / to rely on", sep: false,
+        examples: [["Er verließ die Stadt.", "He left the city."], ["Du kannst dich auf mich verlassen.", "You can rely on me."]] },
+      { word: "überlassen", prefix: "über", meaning: "to leave to someone / to hand over", sep: false,
+        examples: [["Ich überlasse dir die Entscheidung.", "I leave the decision to you."], ["Er überließ alles dem Zufall.", "He left everything to chance."]] },
+      { word: "hinterlassen", prefix: "hinter", meaning: "to leave behind", sep: false,
+        examples: [["Er hinterlässt eine Nachricht.", "He leaves a message."], ["Sie hinterließ ein Erbe.", "She left an inheritance."]] },
+      { word: "freilassen", prefix: "frei", meaning: "to release / to set free", sep: true,
+        examples: [["Der Richter ließ ihn frei.", "The judge released him."], ["Die Geiseln wurden freigelassen.", "The hostages were released."]] }
+    ]
+  },
+  {
+    root: "finden", en: "to find", type: "irr",
+    forms: ["Ich finde meine Schlüssel nicht.", "I can't find my keys.", "Wie findest du das?", "What do you think of that?"],
+    prefixes: [
+      { word: "erfinden", prefix: "er", meaning: "to invent", sep: false,
+        examples: [["Er erfand das Telefon.", "He invented the telephone."], ["Du erfindest Ausreden.", "You are making up excuses."]] },
+      { word: "herausfinden", prefix: "heraus", meaning: "to find out / to discover", sep: true,
+        examples: [["Ich finde es heraus.", "I will find it out."], ["Wir fanden die Wahrheit heraus.", "We found out the truth."]] },
+      { word: "stattfinden", prefix: "statt", meaning: "to take place / to occur", sep: true,
+        examples: [["Das Konzert findet statt.", "The concert is taking place."], ["Wann findet das statt?", "When does that take place?"]] },
+      { word: "befinden", prefix: "be", meaning: "to be located / to feel (health)", sep: false,
+        examples: [["Das Hotel befindet sich im Zentrum.", "The hotel is located in the center."], ["Wie befindet er sich?", "How is he doing?"]] },
+      { word: "abfinden", prefix: "ab", meaning: "to settle / to come to terms with", sep: true,
+        examples: [["Er fand sich damit ab.", "He came to terms with it."], ["Sie wurde abgefunden.", "She was compensated."]] },
+      { word: "vorfinden", prefix: "vor", meaning: "to find on arrival / to encounter", sep: true,
+        examples: [["Wir fanden Chaos vor.", "We found chaos on arrival."], ["Was haben Sie vorgefunden?", "What did you find there?"]] }
+    ]
+  },
+  {
+    root: "bauen", en: "to build", type: "reg",
+    forms: ["Sie bauen ein Haus.", "They are building a house.", "Er baut auf dich.", "He is counting on you."],
+    prefixes: [
+      { word: "aufbauen", prefix: "auf", meaning: "to build up / to construct", sep: true,
+        examples: [["Er baut ein Unternehmen auf.", "He is building up a company."], ["Das Vertrauen wurde aufgebaut.", "Trust was built up."]] },
+      { word: "abbauen", prefix: "ab", meaning: "to dismantle / to reduce / to mine", sep: true,
+        examples: [["Das Zelt wurde abgebaut.", "The tent was dismantled."], ["Kohle wird abgebaut.", "Coal is being mined."]] },
+      { word: "ausbauen", prefix: "aus", meaning: "to expand / to develop / to renovate", sep: true,
+        examples: [["Die Firma baut ihre Kapazitäten aus.", "The company is expanding its capacities."], ["Wir bauen den Keller aus.", "We are renovating the basement."]] },
+      { word: "einbauen", prefix: "ein", meaning: "to install / to fit in", sep: true,
+        examples: [["Er baut eine Klimaanlage ein.", "He is installing an air conditioner."], ["Sie bauten einen Witz ein.", "They fitted in a joke."]] },
+      { word: "umbauen", prefix: "um", meaning: "to rebuild / to remodel", sep: true,
+        examples: [["Wir bauen das Haus um.", "We are remodelling the house."], ["Das Büro wurde umgebaut.", "The office was converted."]] },
+      { word: "verbauen", prefix: "ver", meaning: "to block / to use up in building", sep: false,
+        examples: [["Das Gebäude verbaut die Aussicht.", "The building blocks the view."], ["Das Geld wurde verbaut.", "The money was spent on construction."]] },
+      { word: "zusammenbauen", prefix: "zusammen", meaning: "to assemble / to put together", sep: true,
+        examples: [["Bau das Regal zusammen.", "Assemble the shelf."], ["Das Modell wurde zusammengebaut.", "The model was put together."]] }
+    ]
+  },
+  {
+    root: "legen", en: "to lay / to put", type: "reg",
+    forms: ["Leg das Buch auf den Tisch.", "Put the book on the table.", "Sie legt sich hin.", "She lies down."],
+    prefixes: [
+      { word: "anlegen", prefix: "an", meaning: "to create / to invest / to dock", sep: true,
+        examples: [["Er legt Geld an.", "He is investing money."], ["Das Schiff legt an.", "The ship is docking."]] },
+      { word: "auflegen", prefix: "auf", meaning: "to hang up (phone) / to put on", sep: true,
+        examples: [["Er legte auf.", "He hung up the phone."], ["Leg eine CD auf.", "Put on a CD."]] },
+      { word: "ablegen", prefix: "ab", meaning: "to take off / to file / to take an exam", sep: true,
+        examples: [["Leg deinen Mantel ab.", "Take off your coat."], ["Er legte eine Prüfung ab.", "He took an exam."]] },
+      { word: "belegen", prefix: "be", meaning: "to occupy / to cover / to enroll", sep: false,
+        examples: [["Alle Plätze sind belegt.", "All seats are occupied."], ["Sie belegte das Seminar.", "She enrolled in the seminar."]] },
+      { word: "niederlegen", prefix: "nieder", meaning: "to lay down / to resign", sep: true,
+        examples: [["Er legte sein Amt nieder.", "He resigned from his post."], ["Die Waffen niederlegen.", "To lay down arms."]] },
+      { word: "verlegen", prefix: "ver", meaning: "to misplace / to publish / to postpone", sep: false,
+        examples: [["Ich habe meine Brille verlegt.", "I have misplaced my glasses."], ["Das Buch wird verlegt.", "The book is being published."]] },
+      { word: "festlegen", prefix: "fest", meaning: "to set / to determine / to commit to", sep: true,
+        examples: [["Leg einen Termin fest.", "Set a date."], ["Ich lege mich nicht fest.", "I'm not committing to anything."]] }
+    ]
+  },
+  {
+    root: "schlagen", en: "to hit / to beat", type: "irr",
+    forms: ["Er schlägt den Ball.", "He hits the ball.", "Das Herz schlägt schnell.", "The heart beats fast."],
+    prefixes: [
+      { word: "vorschlagen", prefix: "vor", meaning: "to suggest / to propose", sep: true,
+        examples: [["Ich schlage vor, zu gehen.", "I suggest going."], ["Was schlägst du vor?", "What do you suggest?"]] },
+      { word: "nachschlagen", prefix: "nach", meaning: "to look up in a book", sep: true,
+        examples: [["Schlag das Wort nach.", "Look up the word."], ["Er schlug es im Lexikon nach.", "He looked it up in the dictionary."]] },
+      { word: "aufschlagen", prefix: "auf", meaning: "to open a book / to set up / to smash", sep: true,
+        examples: [["Schlag das Buch auf.", "Open the book."], ["Er schlug sein Lager auf.", "He set up his camp."]] },
+      { word: "ausschlagen", prefix: "aus", meaning: "to decline / to kick out / to bud", sep: true,
+        examples: [["Sie schlug das Angebot aus.", "She declined the offer."], ["Die Bäume schlagen aus.", "The trees are budding."]] },
+      { word: "einschlagen", prefix: "ein", meaning: "to strike / to take a path", sep: true,
+        examples: [["Der Blitz schlug ein.", "Lightning struck."], ["Er schlug einen neuen Weg ein.", "He took a new path."]] },
+      { word: "erschlagen", prefix: "er", meaning: "to kill / to slay", sep: false,
+        examples: [["Der Held erschlug den Drachen.", "The hero slew the dragon."], ["Ich bin erschlagen.", "I am exhausted / knocked out."]] }
+    ]
+  },
+  {
+    root: "helfen", en: "to help", type: "irr",
+    forms: ["Kann ich dir helfen?", "Can I help you?", "Das hilft mir sehr.", "That helps me a lot."],
+    prefixes: [
+      { word: "aushelfen", prefix: "aus", meaning: "to help out / to fill in", sep: true,
+        examples: [["Kannst du mir aushelfen?", "Can you help me out?"], ["Er half im Laden aus.", "He helped out in the store."]] },
+      { word: "behelfen", prefix: "be", meaning: "to make do / to manage", sep: false,
+        examples: [["Wir müssen uns behelfen.", "We must make do."], ["Sie behelfen sich mit wenig.", "They make do with little."]] },
+      { word: "mithelfen", prefix: "mit", meaning: "to help / to pitch in", sep: true,
+        examples: [["Alle helfen mit.", "Everyone is pitching in."], ["Hilfst du mit?", "Will you help out?"]] },
+      { word: "weiterhelfen", prefix: "weiter", meaning: "to help further / to assist", sep: true,
+        examples: [["Kann ich Ihnen weiterhelfen?", "Can I help you further?"], ["Das hilft mir weiter.", "That helps me along."]] }
+    ]
+  },
+  {
+    root: "zeigen", en: "to show", type: "reg",
+    forms: ["Zeig mir dein Zimmer.", "Show me your room.", "Das Thermometer zeigt 30°.", "The thermometer shows 30°."],
+    prefixes: [
+      { word: "anzeigen", prefix: "an", meaning: "to display / to report to police", sep: true,
+        examples: [["Er zeigte ihn an.", "He reported him to the police."], ["Das Display zeigt die Zeit an.", "The display shows the time."]] },
+      { word: "aufzeigen", prefix: "auf", meaning: "to point out / to highlight", sep: true,
+        examples: [["Er zeigt Probleme auf.", "He points out problems."], ["Das zeigt die Schwächen auf.", "That highlights the weaknesses."]] },
+      { word: "vorzeigen", prefix: "vor", meaning: "to show / to produce a document", sep: true,
+        examples: [["Zeig deinen Ausweis vor.", "Show your ID."], ["Er zeigte den Pass vor.", "He produced his passport."]] },
+      { word: "hinzeigen", prefix: "hin", meaning: "to point towards", sep: true,
+        examples: [["Er zeigt in die Richtung hin.", "He points in that direction."], ["Alles zeigt darauf hin.", "Everything points to that."]] },
+      { word: "bezeigen", prefix: "be", meaning: "to show / to express respect", sep: false,
+        examples: [["Er bezeigte Respekt.", "He showed respect."], ["Dankbarkeit bezeigen.", "To show gratitude."]] }
+    ]
+  },
+  {
+    root: "suchen", en: "to search / to look for", type: "reg",
+    forms: ["Ich suche meine Tasche.", "I am looking for my bag.", "Er sucht eine Lösung.", "He is looking for a solution."],
+    prefixes: [
+      { word: "versuchen", prefix: "ver", meaning: "to try / to attempt", sep: false,
+        examples: [["Ich versuche es.", "I am trying.", ], ["Versuche es nochmal.", "Try it again."]] },
+      { word: "besuchen", prefix: "be", meaning: "to visit / to attend", sep: false,
+        examples: [["Ich besuche meine Familie.", "I am visiting my family."], ["Er besuchte die Schule.", "He attended the school."]] },
+      { word: "untersuchen", prefix: "unter", meaning: "to examine / to investigate", sep: false,
+        examples: [["Der Arzt untersucht den Patienten.", "The doctor examines the patient."], ["Die Polizei untersucht den Fall.", "The police are investigating the case."]] },
+      { word: "aussuchen", prefix: "aus", meaning: "to pick out / to choose", sep: true,
+        examples: [["Such dir etwas aus.", "Pick something out."], ["Er suchte das Beste aus.", "He picked out the best."]] },
+      { word: "aufsuchen", prefix: "auf", meaning: "to seek out / to visit", sep: true,
+        examples: [["Er suchte den Arzt auf.", "He sought out the doctor."], ["Sie suchte ihre Freunde auf.", "She visited her friends."]] },
+      { word: "absuchen", prefix: "ab", meaning: "to search thoroughly / to scan", sep: true,
+        examples: [["Die Polizei suchte die Gegend ab.", "The police searched the area."], ["Er suchte den Horizont ab.", "He scanned the horizon."]] }
+    ]
+  },
+  {
+    root: "setzen", en: "to set / to place / to sit down", type: "reg",
+    forms: ["Setz dich!", "Sit down!", "Er setzt ein Zeichen.", "He sets an example."],
+    prefixes: [
+      { word: "einsetzen", prefix: "ein", meaning: "to deploy / to use / to begin", sep: true,
+        examples: [["Er setzt alle Mittel ein.", "He deploys all resources."], ["Der Regen setzt ein.", "The rain begins."]] },
+      { word: "umsetzen", prefix: "um", meaning: "to implement / to convert / to move", sep: true,
+        examples: [["Die Idee wird umgesetzt.", "The idea is being implemented."], ["Er setzt den Plan um.", "He is putting the plan into action."]] },
+      { word: "durchsetzen", prefix: "durch", meaning: "to enforce / to assert / to prevail", sep: true,
+        examples: [["Er setzt seine Meinung durch.", "He asserts his opinion."], ["Das Gesetz wird durchgesetzt.", "The law is enforced."]] },
+      { word: "absetzen", prefix: "ab", meaning: "to depose / to take off / to deposit", sep: true,
+        examples: [["Der König wurde abgesetzt.", "The king was deposed."], ["Er setzte die Brille ab.", "He took off his glasses."]] },
+      { word: "aufsetzen", prefix: "auf", meaning: "to put on / to draft", sep: true,
+        examples: [["Setz den Hut auf.", "Put on the hat."], ["Er setzte einen Brief auf.", "He drafted a letter."]] },
+      { word: "versetzen", prefix: "ver", meaning: "to transfer / to move / to pawn", sep: false,
+        examples: [["Er wurde versetzt.", "He was transferred."], ["Das versetzt mich in Staunen.", "That fills me with amazement."]] }
+    ]
+  },
+  {
+    root: "werfen", en: "to throw", type: "irr",
+    forms: ["Wirf den Ball!", "Throw the ball!", "Die Katze wirft Junge.", "The cat gives birth to kittens."],
+    prefixes: [
+      { word: "abwerfen", prefix: "ab", meaning: "to throw off / to yield profit", sep: true,
+        examples: [["Das Pferd warf den Reiter ab.", "The horse threw off the rider."], ["Das Geschäft wirft Gewinn ab.", "The business yields profit."]] },
+      { word: "aufwerfen", prefix: "auf", meaning: "to raise a question / to throw up", sep: true,
+        examples: [["Das wirft Fragen auf.", "That raises questions."], ["Er warf einen Wall auf.", "He threw up a wall."]] },
+      { word: "einwerfen", prefix: "ein", meaning: "to insert / to interject", sep: true,
+        examples: [["Er wirft eine Münze ein.", "He inserts a coin."], ["Er warf eine Bemerkung ein.", "He interjected a remark."]] },
+      { word: "verwerfen", prefix: "ver", meaning: "to reject / to discard", sep: false,
+        examples: [["Der Vorschlag wurde verworfen.", "The proposal was rejected."], ["Er verwarf die Idee.", "He discarded the idea."]] },
+      { word: "vorwerfen", prefix: "vor", meaning: "to accuse of / to reproach", sep: true,
+        examples: [["Er wirft ihr Faulheit vor.", "He accuses her of laziness."], ["Was wird ihm vorgeworfen?", "What is he accused of?"]] },
+      { word: "hinwerfen", prefix: "hin", meaning: "to throw down / to quit", sep: true,
+        examples: [["Er warf alles hin.", "He threw everything down / quit."], ["Er warf sich hin.", "He threw himself down."]] }
+    ]
+  },
+  {
+    root: "schließen", en: "to close / to conclude", type: "irr",
+    forms: ["Schließ die Tür!", "Close the door!", "Wir schließen einen Vertrag.", "We are concluding a contract."],
+    prefixes: [
+      { word: "abschließen", prefix: "ab", meaning: "to lock / to conclude / to complete", sep: true,
+        examples: [["Schließ die Tür ab.", "Lock the door."], ["Er schloss das Studium ab.", "He completed his studies."]] },
+      { word: "aufschließen", prefix: "auf", meaning: "to unlock / to close the gap", sep: true,
+        examples: [["Schließ das Schloss auf.", "Unlock the lock."], ["Der Verfolger schloss auf.", "The pursuer closed the gap."]] },
+      { word: "einschließen", prefix: "ein", meaning: "to lock in / to include", sep: true,
+        examples: [["Er schloss sich ein.", "He locked himself in."], ["Das schließt alle ein.", "That includes everyone."]] },
+      { word: "ausschließen", prefix: "aus", meaning: "to exclude / to rule out", sep: true,
+        examples: [["Das ist nicht auszuschließen.", "That cannot be ruled out."], ["Er wurde ausgeschlossen.", "He was excluded."]] },
+      { word: "erschließen", prefix: "er", meaning: "to develop / to open up / to deduce", sep: false,
+        examples: [["Das Gebiet wird erschlossen.", "The area is being developed."], ["Neue Märkte erschließen.", "To open up new markets."]] },
+      { word: "beschließen", prefix: "be", meaning: "to decide / to resolve / to pass a law", sep: false,
+        examples: [["Sie beschlossen, zu gehen.", "They decided to leave."], ["Das Parlament beschloss das Gesetz.", "Parliament passed the law."]] }
+    ]
+  },
+  {
+    root: "waschen", en: "to wash", type: "irr",
+    forms: ["Ich wasche die Hände.", "I wash my hands.", "Das Auto muss gewaschen werden.", "The car needs to be washed."],
+    prefixes: [
+      { word: "abwaschen", prefix: "ab", meaning: "to wash off / to do the dishes", sep: true,
+        examples: [["Er wäscht das Geschirr ab.", "He does the dishes."], ["Wasch den Schmutz ab.", "Wash off the dirt."]] },
+      { word: "auswaschen", prefix: "aus", meaning: "to wash out / to rinse out", sep: true,
+        examples: [["Wasch den Fleck aus.", "Wash out the stain."], ["Die Farbe ist ausgewaschen.", "The colour has washed out."]] },
+      { word: "verwaschen", prefix: "ver", meaning: "to wash out / to become faded", sep: false,
+        examples: [["Das Bild ist verwaschen.", "The image is washed out."], ["Die Farben sind verwaschen.", "The colours are faded."]] },
+      { word: "durchwaschen", prefix: "durch", meaning: "to wash thoroughly", sep: true,
+        examples: [["Wasch die Wäsche durch.", "Wash the laundry thoroughly."], ["Er wusch alles durch.", "He washed everything through."]] }
+    ]
+  },
+  {
+    root: "wissen", en: "to know (facts)", type: "irr",
+    forms: ["Ich weiß es nicht.", "I don't know.", "Weißt du die Antwort?", "Do you know the answer?"],
+    prefixes: [
+      { word: "vorauswissen", prefix: "voraus", meaning: "to know in advance", sep: true,
+        examples: [["Niemand kann das vorauswissen.", "Nobody can know that in advance."], ["Das war nicht vorauswissen.", "That was not foreseeable."]] },
+      { word: "bewusst sein", prefix: "be", meaning: "to be aware of (related concept)", sep: false,
+        examples: [["Er ist sich bewusst.", "He is aware."], ["Das ist mir bewusst.", "I am aware of that."]] }
+    ]
+  },
+  {
+    root: "öffnen", en: "to open", type: "reg",
+    forms: ["Öffne bitte die Tür.", "Please open the door.", "Das Museum öffnet um 9.", "The museum opens at 9."],
+    prefixes: [
+      { word: "eröffnen", prefix: "er", meaning: "to open formally / to inaugurate / to launch", sep: false,
+        examples: [["Er hat ein Konto eröffnet.", "He opened a bank account."], ["Das Festival wurde eröffnet.", "The festival was inaugurated."]] },
+      { word: "wiedereröffnen", prefix: "wieder", meaning: "to reopen", sep: false,
+        examples: [["Das Restaurant hat wiedereröffnet.", "The restaurant has reopened."], ["Der Laden wurde wiedereröffnet.", "The shop was reopened."]] }
+    ]
+  }
+];
+
+const verbList = document.getElementById('verb-list');
+verbs.forEach((v, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'verb-btn';
+  btn.dataset.index = i;
+  btn.innerHTML = `<span>${v.root}</span><span class="en">${v.en}</span>`;
+  btn.addEventListener('click', () => showVerb(i));
+  verbList.appendChild(btn);
+});
+
+document.getElementById('search').addEventListener('input', function() {
+  const q = this.value.toLowerCase().trim();
+  document.querySelectorAll('.verb-btn').forEach(btn => {
+    const text = btn.textContent.toLowerCase();
+    btn.classList.toggle('hidden', q.length > 0 && !text.includes(q));
+  });
+});
+
+function showVerb(idx) {
+  document.querySelectorAll('.verb-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.verb-btn')[idx].classList.add('active');
+  const v = verbs[idx];
+  const main = document.getElementById('main-content');
+
+  const tagHtml = v.type === 'reg'
+    ? '<span class="tag tag-reg">Regular</span>'
+    : '<span class="tag tag-irr">Irregular</span>';
+
+  const formPairs = [];
+  for (let i = 0; i < v.forms.length; i += 2) {
+    formPairs.push(`<div class="example-row"><div class="example-de">${v.forms[i]}</div><div class="example-en">${v.forms[i+1]}</div></div>`);
+  }
+
+  const prefixCards = v.prefixes.map(p => {
+    const rootPart = p.word.slice(p.prefix.length);
+    const badge = p.sep
+      ? `<span class="prefix-badge sep">Separable</span>`
+      : `<span class="prefix-badge insep">Inseparable</span>`;
+
+    const examples = p.examples.map((ex, ei) => `
+      <div class="prefix-example">
+        <div class="ex-num">${ei + 1}.</div>
+        <div class="ex-content">
+          <div class="ex-de">${ex[0]}</div>
+          <div class="ex-en">${ex[1]}</div>
+        </div>
+      </div>`).join('');
+
+    return `<div class="prefix-card">
+      <div class="prefix-card-head">
+        <div class="prefix-word"><span class="prefix-highlight">${p.prefix}</span>${rootPart}</div>
+        <div class="prefix-meaning">&#8212; ${p.meaning}</div>
+        ${badge}
+      </div>
+      <div class="prefix-card-body">${examples}</div>
+    </div>`;
+  }).join('');
+
+  main.innerHTML = `<div class="verb-detail">
+    <div class="verb-header">
+      <div class="verb-root-word">${v.root}</div>
+      <div class="verb-en-meaning">${v.en}</div>
+      <div class="verb-tags">${tagHtml}</div>
+    </div>
+    <div class="root-example">
+      <h3>Root verb examples</h3>
+      ${formPairs.join('')}
+    </div>
+    <div class="prefixes-title">Prefix forms <span class="prefix-count">(${v.prefixes.length})</span></div>
+    <div class="prefix-grid">${prefixCards}</div>
+  </div>`;
+}
+</script>
+</body>
+</html>
